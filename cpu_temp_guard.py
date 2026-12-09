@@ -25,7 +25,7 @@ def parse_sample(output):
         or not math.isfinite(temperature)
         or not isinstance(plugged, bool)
     ):
-        raise ValueError("macmon non ha restituito temperatura o alimentazione valide")
+        raise ValueError("macmon returned invalid temperature or power source data")
     return float(temperature), plugged
 
 
@@ -50,8 +50,16 @@ def parse_power_modes(output):
             if len(fields) == 2 and fields[1] in {"0", "1"}:
                 modes[current_source] = int(fields[1])
     if set(modes) != {"-b", "-c"}:
-        raise ValueError("Impossibile leggere le impostazioni Low Power Mode di pmset")
+        raise ValueError("Could not read Low Power Mode settings from pmset")
     return modes
+
+
+def format_status(temperature, mode, plugged=None):
+    label = "Low Power Mode" if mode else "Normal mode"
+    if plugged is not None:
+        source = "power adapter" if plugged else "battery"
+        label = f"{label} ({source})"
+    return f"{temperature:.1f}°C — {label}"
 
 
 def read_sample():
@@ -88,7 +96,7 @@ def stop_on_signal(_signum, _frame):
 
 def main():
     if shutil.which("macmon") is None:
-        print("macmon non trovato: installalo con `brew install macmon`.", file=sys.stderr)
+        print("macmon not found: install it with `brew install macmon`.", file=sys.stderr)
         return 1
 
     settings = subprocess.run(
@@ -104,7 +112,10 @@ def main():
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, stop_on_signal)
 
-    print("Controllo temperatura attivo (80°C risparmio, 70°C normale). Ctrl+C per fermare.")
+    print(
+        "Temperature monitoring active (80°C = Low Power Mode, "
+        "70°C = Normal mode). Press Ctrl+C to stop."
+    )
     exit_code = 0
     try:
         while True:
@@ -113,27 +124,22 @@ def main():
             mode = desired_mode(temperature, current_modes[source])
             if mode != current_modes[source]:
                 update_mode(source, mode, current_modes, changed_sources)
-                label = "risparmio" if mode else "normale"
-                source_label = "alimentatore" if plugged else "batteria"
-                print(
-                    f"{temperature:.1f}°C — modalità {label} ({source_label})"
-                )
+                print(format_status(temperature, mode, plugged))
             else:
-                label = "risparmio" if mode else "normale"
-                print(f"{temperature:.1f}°C — modalità {label}")
+                print(format_status(temperature, mode))
             time.sleep(POLL_SECONDS)
     except KeyboardInterrupt:
-        print("\nMonitoraggio fermato.")
+        print("\nMonitoring stopped.")
     except Exception as error:
-        print(f"\nErrore: {error}", file=sys.stderr)
+        print(f"\nError: {error}", file=sys.stderr)
         exit_code = 1
     finally:
         try:
             restore_modes(original_modes, changed_sources)
             if changed_sources:
-                print("Modalità energetiche iniziali ripristinate.")
+                print("Initial power-mode settings restored.")
         except Exception as error:
-            print(f"Errore nel ripristino delle modalità iniziali: {error}", file=sys.stderr)
+            print(f"Could not restore initial power-mode settings: {error}", file=sys.stderr)
             exit_code = 1
     return exit_code
 

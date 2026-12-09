@@ -3,7 +3,12 @@ import subprocess
 from unittest.mock import patch
 
 import cpu_temp_guard
-from cpu_temp_guard import desired_mode, parse_power_modes, parse_sample
+from cpu_temp_guard import (
+    desired_mode,
+    format_status,
+    parse_power_modes,
+    parse_sample,
+)
 
 
 class CpuTempGuardTests(unittest.TestCase):
@@ -16,6 +21,13 @@ class CpuTempGuardTests(unittest.TestCase):
         self.assertEqual(desired_mode(70, 1), 0)
         self.assertEqual(desired_mode(75, 1), 1)
         self.assertEqual(desired_mode(75, 0), 0)
+
+    def test_status_messages_are_in_english(self):
+        self.assertEqual(
+            format_status(82.4, 1, True),
+            "82.4°C — Low Power Mode (power adapter)",
+        )
+        self.assertEqual(format_status(68, 0), "68.0°C — Normal mode")
 
     def test_parse_power_modes_preserves_battery_and_ac_settings(self):
         settings = """Battery Power:
