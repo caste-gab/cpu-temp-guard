@@ -17,10 +17,10 @@ class CpuTempGuardTests(unittest.TestCase):
         self.assertEqual(parse_sample(sample), (81.5, True))
 
     def test_hysteresis_changes_only_at_thresholds(self):
-        self.assertEqual(desired_mode(80, 0), 1)
-        self.assertEqual(desired_mode(70, 1), 0)
-        self.assertEqual(desired_mode(75, 1), 1)
-        self.assertEqual(desired_mode(75, 0), 0)
+        self.assertEqual(desired_mode(78, 0), 1)
+        self.assertEqual(desired_mode(65, 1), 0)
+        self.assertEqual(desired_mode(70, 1), 1)
+        self.assertEqual(desired_mode(70, 0), 0)
 
     def test_status_messages_are_in_english(self):
         self.assertEqual(

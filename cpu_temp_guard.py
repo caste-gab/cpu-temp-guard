@@ -9,8 +9,8 @@ import subprocess
 import sys
 import time
 
-HIGH_TEMP = 80
-LOW_TEMP = 70
+HIGH_TEMP = 78
+LOW_TEMP = 65
 POLL_SECONDS = 5
 PMSET = "/usr/bin/pmset"
 

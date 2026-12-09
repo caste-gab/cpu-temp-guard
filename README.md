@@ -3,9 +3,12 @@
 A foreground script for Apple Silicon Macs that changes Low Power Mode based on
 the average CPU temperature:
 
-- At 80°C or above, it enables Low Power Mode.
-- At 70°C or below, it restores normal mode.
-- Between 70°C and 80°C, it keeps the current mode.
+- At 78°C or above, it enables Low Power Mode.
+- At 65°C or below, it restores normal mode.
+- Above 65°C and below 78°C, it keeps the current mode.
+
+The 13°C gap between thresholds helps prevent frequent switching near a
+single temperature.
 
 The script checks about every six seconds and adjusts only the active power
 profile (battery or power adapter). It runs only while the process remains
