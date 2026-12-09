@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use Low Power Mode above 80°C and restore normal mode below 70°C."""
+"""Monitor CPU temperature and switch power modes at configured thresholds."""
 
 import json
 import math
@@ -62,6 +62,13 @@ def format_status(temperature, mode, plugged=None):
     return f"{temperature:.1f}°C — {label}"
 
 
+def format_startup_message():
+    return (
+        f"Temperature monitoring active ({HIGH_TEMP}°C = Low Power Mode, "
+        f"{LOW_TEMP}°C = Normal mode). Press Ctrl+C to stop."
+    )
+
+
 def read_sample():
     result = subprocess.run(
         ["macmon", "pipe", "--samples", "1"],
@@ -112,10 +119,7 @@ def main():
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, stop_on_signal)
 
-    print(
-        "Temperature monitoring active (80°C = Low Power Mode, "
-        "70°C = Normal mode). Press Ctrl+C to stop."
-    )
+    print(format_startup_message())
     exit_code = 0
     try:
         while True:

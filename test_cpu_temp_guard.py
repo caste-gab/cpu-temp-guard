@@ -6,6 +6,7 @@ import cpu_temp_guard
 from cpu_temp_guard import (
     desired_mode,
     format_status,
+    format_startup_message,
     parse_power_modes,
     parse_sample,
 )
@@ -28,6 +29,13 @@ class CpuTempGuardTests(unittest.TestCase):
             "82.4°C — Low Power Mode (power adapter)",
         )
         self.assertEqual(format_status(68, 0), "68.0°C — Normal mode")
+
+    def test_startup_message_uses_current_thresholds(self):
+        self.assertEqual(
+            format_startup_message(),
+            "Temperature monitoring active (78°C = Low Power Mode, "
+            "65°C = Normal mode). Press Ctrl+C to stop.",
+        )
 
     def test_parse_power_modes_preserves_battery_and_ac_settings(self):
         settings = """Battery Power:
