@@ -94,6 +94,29 @@ class CpuTempGuardTests(unittest.TestCase):
         self.assertTrue(args.menu)
         self.assertTrue(args.simulate)
 
+    def test_parse_args_tracks_reset_settings(self):
+        try:
+            args = cpu_temp_guard.parse_args(["--reset-settings"])
+        except SystemExit as error:
+            self.fail(f"parse_args does not accept --reset-settings: {error}")
+
+        self.assertTrue(args.reset_settings)
+
+    def test_parse_args_rejects_reset_with_other_options(self):
+        for options in (
+            ["--menu"],
+            ["--simulate"],
+            ["--high-temp", "80"],
+            ["--low-temp", "60"],
+            ["--min-switch-interval", "5"],
+        ):
+            with self.subTest(options=options):
+                errors = StringIO()
+                with redirect_stderr(errors), self.assertRaises(SystemExit):
+                    cpu_temp_guard.parse_args(["--reset-settings", *options])
+
+                self.assertIn("--reset-settings cannot be combined", errors.getvalue())
+
     def test_settings_round_trip_and_are_private(self):
         save_settings = getattr(cpu_temp_guard, "save_settings", None)
         load_settings = getattr(cpu_temp_guard, "load_settings", None)
@@ -446,6 +469,94 @@ class CpuTempGuardTests(unittest.TestCase):
             authorize.assert_not_called()
             run.assert_not_called()
             read_sample.assert_not_called()
+
+    def test_reset_settings_restores_defaults_without_starting(self):
+        expected = {
+            "high_temp": 78,
+            "low_temp": 65,
+            "min_switch_interval": 10,
+            "simulate": False,
+        }
+        initial_contents = (
+            "{broken",
+            json.dumps(
+                {
+                    "high_temp": 90,
+                    "low_temp": 70,
+                    "min_switch_interval": 30,
+                    "simulate": True,
+                }
+            ),
+        )
+        for initial_content in initial_contents:
+            with self.subTest(initial_content=initial_content):
+                output = StringIO()
+                errors = StringIO()
+                with tempfile.TemporaryDirectory() as directory:
+                    settings_path = Path(directory) / "settings.json"
+                    state_path = Path(directory) / "state.json"
+                    lock_path = Path(directory) / "guard.lock"
+                    log_path = Path(directory) / "guard.log"
+                    settings_path.write_text(initial_content)
+                    with (
+                        patch("cpu_temp_guard.SETTINGS_PATH", settings_path),
+                        patch("cpu_temp_guard.STATE_PATH", state_path),
+                        patch("cpu_temp_guard.LOCK_PATH", lock_path),
+                        patch("cpu_temp_guard.LOG_PATH", log_path),
+                        patch("cpu_temp_guard.run_settings_menu") as run_menu,
+                        patch("cpu_temp_guard.run_simulation") as run_simulation,
+                        patch("cpu_temp_guard.acquire_instance_lock") as acquire_lock,
+                        patch("cpu_temp_guard.configure_logging") as configure_logging,
+                        patch("cpu_temp_guard.authorize_sudo") as authorize,
+                        patch("cpu_temp_guard.shutil.which") as which,
+                        patch("cpu_temp_guard.subprocess.run") as run,
+                        patch("cpu_temp_guard.read_sample") as read_sample,
+                        redirect_stdout(output),
+                        redirect_stderr(errors),
+                    ):
+                        try:
+                            result = cpu_temp_guard.main(["--reset-settings"])
+                        except SystemExit as error:
+                            self.fail(
+                                "main does not accept --reset-settings: "
+                                f"{error}"
+                            )
+
+                    self.assertEqual(result, 0)
+                    self.assertEqual(
+                        cpu_temp_guard.load_settings(settings_path), expected
+                    )
+                    self.assertIn("reset", output.getvalue().lower())
+                    self.assertEqual(errors.getvalue(), "")
+                    run_menu.assert_not_called()
+                    run_simulation.assert_not_called()
+                    acquire_lock.assert_not_called()
+                    configure_logging.assert_not_called()
+                    authorize.assert_not_called()
+                    which.assert_not_called()
+                    run.assert_not_called()
+                    read_sample.assert_not_called()
+
+    def test_reset_settings_reports_save_error(self):
+        errors = StringIO()
+        with tempfile.TemporaryDirectory() as directory:
+            settings_path = Path(directory) / "settings.json"
+            with (
+                patch("cpu_temp_guard.SETTINGS_PATH", settings_path),
+                patch(
+                    "cpu_temp_guard.save_settings",
+                    side_effect=OSError("disk full"),
+                ),
+                redirect_stderr(errors),
+            ):
+                try:
+                    result = cpu_temp_guard.main(["--reset-settings"])
+                except SystemExit as error:
+                    self.fail(f"main does not accept --reset-settings: {error}")
+
+        self.assertEqual(result, 1)
+        self.assertIn("could not reset preferences", errors.getvalue().lower())
+        self.assertIn("disk full", errors.getvalue())
 
     def test_settings_menu_q_discards_changes_and_cli_values(self):
         output = StringIO()

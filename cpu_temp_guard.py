@@ -44,6 +44,11 @@ def parse_args(argv=None):
     )
     parser.add_argument("--simulate", action="store_true")
     parser.add_argument("--menu", action="store_true")
+    parser.add_argument(
+        "--reset-settings",
+        action="store_true",
+        help="restore saved preferences to defaults and exit",
+    )
     args = parser.parse_args(argv)
 
     args.explicit_options = frozenset(
@@ -51,6 +56,8 @@ def parse_args(argv=None):
         for name in ("high_temp", "low_temp", "min_switch_interval")
         if getattr(args, name) is not None
     )
+    if args.reset_settings and (args.explicit_options or args.simulate or args.menu):
+        parser.error("--reset-settings cannot be combined with other options")
     if args.high_temp is None:
         args.high_temp = HIGH_TEMP
     if args.low_temp is None:
@@ -496,6 +503,16 @@ def run_simulation(args):
 
 def main(argv=None):
     args = parse_args(argv)
+
+    if args.reset_settings:
+        settings = resolve_settings(None, args)
+        try:
+            save_settings(SETTINGS_PATH, settings)
+        except (OSError, ValueError) as error:
+            print(f"Error: could not reset preferences: {error}", file=sys.stderr)
+            return 1
+        print("Settings reset to defaults.")
+        return 0
 
     try:
         saved_settings = load_settings(SETTINGS_PATH)

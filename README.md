@@ -57,6 +57,15 @@ the recovery snapshot. Later launches start with the saved settings. Use
 PYTHONDONTWRITEBYTECODE=1 python3 cpu_temp_guard.py --menu
 ```
 
+Reset saved preferences to the defaults and exit without starting the monitor:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 cpu_temp_guard.py --reset-settings
+```
+
+This replaces a corrupt settings file and cannot be combined with `--menu`,
+`--simulate`, or value overrides.
+
 The script requests `sudo` authorization when monitoring starts. If
 authorization cannot be requested, it explains how to authorize with `sudo -v`.
 
