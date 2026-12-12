@@ -63,8 +63,9 @@ Reset saved preferences to the defaults and exit without starting the monitor:
 PYTHONDONTWRITEBYTECODE=1 python3 cpu_temp_guard.py --reset-settings
 ```
 
-This replaces a corrupt settings file and cannot be combined with `--menu`,
-`--simulate`, or value overrides.
+The defaults are 78°C high, 65°C low, a 10-second minimum interval, and
+simulation off. This replaces a corrupt settings file and cannot be combined
+with `--menu`, `--simulate`, or value overrides.
 
 The script requests `sudo` authorization when monitoring starts. If
 authorization cannot be requested, it explains how to authorize with `sudo -v`.
@@ -82,7 +83,17 @@ PYTHONDONTWRITEBYTECODE=1 python3 cpu_temp_guard.py \
 Without `--menu`, explicit CLI values override saved settings for that launch
 only and are not saved. With `--menu`, they prefill the corresponding values
 and are saved if you choose `w` or `e`. On first launch, the menu is still
-required even when CLI values are supplied.
+required even when CLI values are supplied. Values that are not valid, such as
+`low-temp` greater than or equal to `high-temp`, are rejected before startup.
+
+| Option | Meaning | Default |
+| --- | --- | --- |
+| `--high-temp` | Enable Low Power Mode at this temperature (°C) or above | 78 |
+| `--low-temp` | Restore normal mode at this temperature (°C) or below | 65 |
+| `--min-switch-interval` | Seconds to wait after a successful mode change | 10 |
+| `--simulate` | Run the synthetic sequence without sensors or system changes | off |
+| `--menu` | Open the interactive settings menu | off |
+| `--reset-settings` | Save defaults and exit | off |
 
 Try the built-in simulation without reading sensors or changing system
 settings:
@@ -93,7 +104,8 @@ PYTHONDONTWRITEBYTECODE=1 python3 cpu_temp_guard.py --simulate
 
 It prints a short synthetic temperature sequence, including a change blocked by
 the cooldown with its remaining time and a later allowed change. Simulation
-does not need `macmon`, `sudo`, or a Terminal password prompt.
+uses virtual time and does not need `macmon`, `sudo`, a Terminal password
+prompt, or the real 10-second waiting period.
 
 The script restores original settings for any profiles it changed when stopped
 with `Ctrl+C` or a normal terminal shutdown. A forced kill or system crash can
